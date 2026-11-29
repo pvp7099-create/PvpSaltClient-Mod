@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "pvpsaltclient",
+  "version": "1.0.0",
+  "name": "PvpSaltClient",
+  "description": "PvP client with a Prestige-style click GUI, HUD, combat and visual modules, Auto Spear Swap and Auto Stun Slam.",
+  "authors": ["PvpSalt"],
+  "environment": "client",
+  "entrypoints": { "client": ["com.pvpsalt.client.PvpSaltClient"] },
+  "mixins": ["pvpsaltclient.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

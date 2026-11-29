@@ -1,0 +1,117 @@
+package com.pvpsalt.client.module;
+
+import com.pvpsalt.client.setting.Setting;
+import java.awt.Color;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * Entity hitboxes drawn as a projected wireframe (first person only).
+ * The projection uses your FOV setting, so FOV effects (sprint, speed, zoom) shift the lines slightly.
+ */
+public class Hitbox extends Module {
+    private final Setting.Bool playersOnly = add(new Setting.Bool("Players only", true));
+    private final Setting.Bool throughWalls = add(new Setting.Bool("Through walls", false));
+    private final Setting.Num range = add(new Setting.Num("Range", 32, 4, 64, 1));
+    private final Setting.Bool rainbow = add(new Setting.Bool("Rainbow", false));
+    private final Setting.Num red = add(new Setting.Num("Color: Red", 80, 0, 255, 1));
+    private final Setting.Num green = add(new Setting.Num("Color: Green", 220, 0, 255, 1));
+    private final Setting.Num blue = add(new Setting.Num("Color: Blue", 255, 0, 255, 1));
+
+    private int sw, sh, color;
+
+    public Hitbox() { super("Hitbox", "Shows entity hitboxes with a custom color.", Category.VISUALS); }
+
+    @Override
+    public void onRender(GuiGraphics g) {
+        var p = mc.player;
+        if (p == null || mc.level == null || mc.screen != null) return;
+        if (!mc.options.getCameraType().isFirstPerson()) return;
+
+        float pt = ModuleManager.partialTick;
+        double ex = Mth.lerp((double) pt, p.xo, p.getX());
+        double ey = Mth.lerp((double) pt, p.yo, p.getY()) + p.getEyeHeight();
+        double ez = Mth.lerp((double) pt, p.zo, p.getZ());
+        double yaw = Math.toRadians(p.getViewYRot(pt));
+        double pitch = Math.toRadians(p.getViewXRot(pt));
+        double fwdX = -Math.sin(yaw) * Math.cos(pitch), fwdY = -Math.sin(pitch), fwdZ = Math.cos(yaw) * Math.cos(pitch);
+        double rtX = -Math.cos(yaw), rtY = 0, rtZ = -Math.sin(yaw);
+        double upX = rtY * fwdZ - rtZ * fwdY, upY = rtZ * fwdX - rtX * fwdZ, upZ = rtX * fwdY - rtY * fwdX;
+
+        sw = mc.getWindow().getGuiScaledWidth();
+        sh = mc.getWindow().getGuiScaledHeight();
+        double tanHalf = Math.tan(Math.toRadians(mc.options.fov().get()) / 2.0);
+        double aspect = (double) sw / sh;
+
+        if (rainbow.value) {
+            color = Color.HSBtoRGB((System.currentTimeMillis() % 3000L) / 3000f, 0.8f, 1f) | 0xFF000000;
+        } else {
+            color = 0xFF000000 | (red.i() << 16) | (green.i() << 8) | blue.i();
+        }
+
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e == p || !(e instanceof LivingEntity le) || !le.isAlive()) continue;
+            if (playersOnly.value && !(e instanceof Player)) continue;
+            if (e.distanceTo(p) > range.value) continue;
+            if (!throughWalls.value && !p.hasLineOfSight(e)) continue;
+
+            AABB b = e.getBoundingBox().move(
+                Mth.lerp((double) pt, e.xo, e.getX()) - e.getX(),
+                Mth.lerp((double) pt, e.yo, e.getY()) - e.getY(),
+                Mth.lerp((double) pt, e.zo, e.getZ()) - e.getZ());
+
+            double[][] c = new double[8][3];
+            for (int i = 0; i < 8; i++) {
+                double x = ((i & 1) == 0 ? b.minX : b.maxX) - ex;
+                double y = ((i & 2) == 0 ? b.minY : b.maxY) - ey;
+                double z = ((i & 4) == 0 ? b.minZ : b.maxZ) - ez;
+                c[i][0] = x * rtX + y * rtY + z * rtZ;
+                c[i][1] = x * upX + y * upY + z * upZ;
+                c[i][2] = x * fwdX + y * fwdY + z * fwdZ;
+            }
+            for (int i = 0; i < 8; i++) {
+                for (int bit = 1; bit <= 4; bit <<= 1) {
+                    int j = i ^ bit;
+                    if (j > i) edge(g, c[i], c[j], tanHalf, aspect);
+                }
+            }
+        }
+    }
+
+    private void edge(GuiGraphics g, double[] a, double[] b, double tanHalf, double aspect) {
+        final double near = 0.05;
+        if (a[2] < near && b[2] < near) return;
+        double[] pa = a, pb = b;
+        if (a[2] < near) pa = clip(a, b, near);
+        else if (b[2] < near) pb = clip(b, a, near);
+        double x1 = (0.5 + 0.5 * (pa[0] / pa[2]) / (tanHalf * aspect)) * sw;
+        double y1 = (0.5 - 0.5 * (pa[1] / pa[2]) / tanHalf) * sh;
+        double x2 = (0.5 + 0.5 * (pb[0] / pb[2]) / (tanHalf * aspect)) * sw;
+        double y2 = (0.5 - 0.5 * (pb[1] / pb[2]) / tanHalf) * sh;
+        line(g, x1, y1, x2, y2);
+    }
+
+    private static double[] clip(double[] behind, double[] front, double near) {
+        double t = (near - behind[2]) / (front[2] - behind[2]);
+        return new double[] {
+            behind[0] + (front[0] - behind[0]) * t,
+            behind[1] + (front[1] - behind[1]) * t,
+            near };
+    }
+
+    private void line(GuiGraphics g, double x1, double y1, double x2, double y2) {
+        double dx = x2 - x1, dy = y2 - y1;
+        int steps = (int) Math.min(Math.max(Math.abs(dx), Math.abs(dy)), 2500);
+        if (steps <= 0) steps = 1;
+        double stx = dx / steps, sty = dy / steps;
+        for (int i = 0; i <= steps; i++) {
+            int x = (int) (x1 + stx * i), y = (int) (y1 + sty * i);
+            if (x < 0 || y < 0 || x >= sw || y >= sh) continue;
+            g.fill(x, y, x + 1, y + 1, color);
+        }
+    }
+}
