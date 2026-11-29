@@ -15,6 +15,7 @@ import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.FloatControl;
 import javax.sound.sampled.SourceDataLine;
+import javazoom.jl.decoder.JavaLayerException;
 import javazoom.jl.player.JavaSoundAudioDevice;
 import javazoom.jl.player.Player;
 import net.fabricmc.loader.api.FabricLoader;
@@ -122,14 +123,24 @@ public final class MusicPlayer {
         }
     }
 
+    /** Audio device that scales the samples by the current volume before playing them. */
+    private static final class VolumeDevice extends JavaSoundAudioDevice {
+        @Override
+        public void write(short[] samples, int offs, int len) throws JavaLayerException {
+            float g = (float) Math.pow(10.0, gainDb() / 20.0);
+            if (g < 0.999f) {
+                for (int i = offs; i < offs + len; i++) samples[i] = (short) (samples[i] * g);
+            }
+            super.write(samples, offs, len);
+        }
+    }
+
     private static void playMp3(Path p, int my) throws Exception {
         try (InputStream in = new BufferedInputStream(Files.newInputStream(p))) {
-            JavaSoundAudioDevice dev = new JavaSoundAudioDevice();
-            Player pl = new Player(in, dev);
+            Player pl = new Player(in, new VolumeDevice());
             while (my == token) {
                 if (paused) { Thread.sleep(50); continue; }
                 if (!pl.play(1)) break;
-                dev.setLineGain(gainDb());
             }
             pl.close();
         }
