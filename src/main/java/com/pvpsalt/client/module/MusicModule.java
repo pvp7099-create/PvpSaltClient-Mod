@@ -17,6 +17,9 @@ public class MusicModule extends Module {
     public int volume() { return volume.i(); }
     public boolean loop() { return loop.value; }
     public boolean shuffle() { return shuffle.value; }
+    public Setting.Num volumeSetting() { return volume; }
+    public void toggleLoop() { loop.value = !loop.value; }
+    public void toggleShuffle() { shuffle.value = !shuffle.value; }
 
     @Override
     public void onKey() { MusicPlayer.togglePause(); }

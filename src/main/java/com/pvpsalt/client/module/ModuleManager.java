@@ -55,15 +55,18 @@ public class ModuleManager {
         reg(new ItemInfo());
         reg(new AutoHideHud());
         reg(new NowPlaying());
+        reg(new SkyTitle());
         // Visuals
         reg(new Zoom());
         reg(new Fullbright());
         reg(new AutoPerspective());
         reg(new Hitbox());
+        reg(new TextureManagerModule());
         // Utility
         reg(new DropPrevention());
         reg(new ElytraSwap());
         reg(new MusicModule());
+        reg(new Soundboard());
         reg(new AutoText(1, "/spawn"));
         reg(new AutoText(2, "gg"));
         reg(new AutoText(3, "/kit"));

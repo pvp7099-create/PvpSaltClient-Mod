@@ -20,6 +20,7 @@ public class PvpSaltClient implements ClientModInitializer {
         modules = new ModuleManager();
         ConfigManager.load();
         com.pvpsalt.client.util.MusicPlayer.refresh();
+        com.pvpsalt.client.util.TextureStore.load();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> modules.tick());
         HudRenderCallback.EVENT.register((graphics, tickCounter) -> modules.render(graphics, tickCounter.getGameTimeDeltaPartialTick(false)));

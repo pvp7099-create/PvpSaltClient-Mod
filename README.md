@@ -18,3 +18,10 @@ Music: put .mp3 / .wav files in `config/pvpsaltclient/music`, open the Music pag
 Config: `config/pvpsaltclient.json`
 
 > Auto Spear Swap and Auto Stun Slam are combat automation. Many servers ban them - use at your own risk.
+
+## New in this version
+- **Auto Spear Swap** now has a *Lunge swap (hold key)* trigger like the Auto Lunge Swap mod: hold **V** to select the spear, jab and hand your item back every few ticks. Other triggers (range / wind charge in air / key only) are still there.
+- **Texture Manager (B)**: categories (Crystal, Anchor, Obsidian, Totem, Pearl, Gapple, Sword, Axe, Mace, Spear), style grid, inspector. Put `.png` files in `config/pvpsaltclient/textures/<category>/` (for example `crystal/MyStyle.png`), open the manager and click *Set Active*.
+- **Soundboard (U)**: search, favorites, double-click to play, pause/stop/next, loop, shuffle, volume. Songs go in `config/pvpsaltclient/music` (subfolders work).
+- **Sky Title**: song title / lyrics shown big at the top of the screen. Put a `.lrc` file next to a song (same name) for timed lyrics.
+- **Hitbox**: smoother anti-aliased lines, thickness setting.

@@ -4,11 +4,16 @@ import com.pvpsalt.client.PvpSaltClient;
 import com.pvpsalt.client.module.MusicModule;
 import java.io.BufferedInputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
@@ -20,14 +25,21 @@ import javazoom.jl.player.JavaSoundAudioDevice;
 import javazoom.jl.player.Player;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Plays .mp3 (JLayer) and .wav (javax.sound) files from config/pvpsaltclient/music on a background thread. */
+/**
+ * Plays .mp3 (JLayer) and .wav (javax.sound) files from config/pvpsaltclient/music (subfolders allowed).
+ * A "song.lrc" next to "song.mp3" supplies timed lyrics.
+ */
 public final class MusicPlayer {
     private static final List<Path> SONGS = new ArrayList<>();
+    private static final Set<String> FAVS = new HashSet<>();
     private static final Random RNG = new Random();
+    private static final Pattern TAG = Pattern.compile("\\[(\\d+):(\\d+)(?:[.:](\\d+))?\\]");
     private static volatile int token;
     private static volatile boolean paused;
     private static volatile Path current;
     private static volatile long startMs, pausedAt, pausedTotal;
+    private static volatile long[] lrcTimes = new long[0];
+    private static volatile String[] lrcLines = new String[0];
 
     private MusicPlayer() {}
 
@@ -35,22 +47,53 @@ public final class MusicPlayer {
         return FabricLoader.getInstance().getConfigDir().resolve("pvpsaltclient").resolve("music");
     }
 
+    private static Path favFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("pvpsaltclient").resolve("music-favorites.txt");
+    }
+
+    // ---- library ------------------------------------------------------------
     public static synchronized void refresh() {
         SONGS.clear();
         try {
             Files.createDirectories(dir());
-            try (Stream<Path> s = Files.list(dir())) {
-                s.filter(p -> {
+            try (Stream<Path> s = Files.walk(dir(), 5)) {
+                s.filter(Files::isRegularFile).filter(p -> {
                     String n = p.getFileName().toString().toLowerCase();
                     return n.endsWith(".mp3") || n.endsWith(".wav");
                 }).sorted().forEach(SONGS::add);
             }
+            FAVS.clear();
+            if (Files.exists(favFile())) FAVS.addAll(Files.readAllLines(favFile(), StandardCharsets.UTF_8));
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
     public static synchronized List<Path> songs() { return new ArrayList<>(SONGS); }
+
+    /** Path relative to the music folder, without extension, e.g. "chill/song". */
+    public static String relName(Path p) {
+        String n;
+        try { n = dir().relativize(p).toString(); } catch (Exception e) { n = p.getFileName().toString(); }
+        n = n.replace('\\', '/');
+        int dot = n.lastIndexOf('.');
+        return dot > 0 ? n.substring(0, dot) : n;
+    }
+
+    public static synchronized boolean isFav(Path p) { return FAVS.contains(relName(p)); }
+
+    public static synchronized void toggleFav(Path p) {
+        String k = relName(p);
+        if (!FAVS.remove(k)) FAVS.add(k);
+        try {
+            Files.createDirectories(favFile().getParent());
+            Files.write(favFile(), new ArrayList<>(FAVS), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    // ---- state --------------------------------------------------------------
     public static Path current() { return current; }
     public static boolean isPaused() { return paused; }
 
@@ -68,12 +111,65 @@ public final class MusicPlayer {
         return Math.max(0, end - startMs - pausedTotal);
     }
 
+    /** Current lyric line from the .lrc file, or null when there is none. */
+    public static String lyricLine() {
+        long[] t = lrcTimes;
+        String[] l = lrcLines;
+        if (t.length == 0) return null;
+        long now = elapsedMs();
+        int idx = -1;
+        for (int i = 0; i < t.length; i++) { if (t[i] <= now) idx = i; else break; }
+        return idx < 0 ? null : l[idx];
+    }
+
+    private static void loadLyrics(Path song) {
+        lrcTimes = new long[0];
+        lrcLines = new String[0];
+        try {
+            String n = song.getFileName().toString();
+            int dot = n.lastIndexOf('.');
+            Path lrc = song.resolveSibling((dot > 0 ? n.substring(0, dot) : n) + ".lrc");
+            if (!Files.exists(lrc)) return;
+            List<long[]> tmpT = new ArrayList<>();
+            List<String> tmpL = new ArrayList<>();
+            for (String line : Files.readAllLines(lrc, StandardCharsets.UTF_8)) {
+                Matcher m = TAG.matcher(line);
+                List<Long> stamps = new ArrayList<>();
+                int end = 0;
+                while (m.find()) {
+                    long ms = Long.parseLong(m.group(1)) * 60000L + Long.parseLong(m.group(2)) * 1000L;
+                    if (m.group(3) != null) {
+                        String f = (m.group(3) + "000").substring(0, 3);
+                        ms += Long.parseLong(f);
+                    }
+                    stamps.add(ms);
+                    end = m.end();
+                }
+                if (stamps.isEmpty()) continue;
+                String text = line.substring(end).trim();
+                for (long s : stamps) { tmpT.add(new long[] {s}); tmpL.add(text); }
+            }
+            Integer[] order = new Integer[tmpT.size()];
+            for (int i = 0; i < order.length; i++) order[i] = i;
+            java.util.Arrays.sort(order, (a, b) -> Long.compare(tmpT.get(a)[0], tmpT.get(b)[0]));
+            long[] times = new long[order.length];
+            String[] lines = new String[order.length];
+            for (int i = 0; i < order.length; i++) { times[i] = tmpT.get(order[i])[0]; lines[i] = tmpL.get(order[i]); }
+            lrcTimes = times;
+            lrcLines = lines;
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    // ---- controls -----------------------------------------------------------
     public static synchronized void play(Path p) {
         final int my = ++token;
         current = p;
         paused = false;
         startMs = System.currentTimeMillis();
         pausedTotal = 0;
+        loadLyrics(p);
         Thread t = new Thread(() -> run(p, my), "PvpSalt-Music");
         t.setDaemon(true);
         t.start();
@@ -83,6 +179,8 @@ public final class MusicPlayer {
         token++;
         current = null;
         paused = false;
+        lrcTimes = new long[0];
+        lrcLines = new String[0];
     }
 
     public static void togglePause() {
