@@ -37,5 +37,7 @@ public abstract class Module {
     public void onEnable() {}
     public void onDisable() {}
     public void onTick() {}
+    /** Called when the local player attacks an entity (before the packet is sent). */
+    public void onAttack(net.minecraft.world.entity.Entity e) {}
     public void onRender(GuiGraphics g) {}
 }

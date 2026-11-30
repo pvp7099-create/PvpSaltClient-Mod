@@ -10,7 +10,7 @@ public class AutoTotem extends Module {
     private final Setting.Num health = add(new Setting.Num("Only below health", 20, 1, 20, 1));
     private int cooldown;
 
-    public AutoTotem() { super("Auto Totem", "Moves a totem into your offhand.", Category.COMBAT); }
+    public AutoTotem() { super("Auto Totem", "Moves a totem into your offhand.", Category.CPVP); }
 
     @Override
     public void onTick() {

@@ -25,3 +25,9 @@ Config: `config/pvpsaltclient.json`
 - **Soundboard (U)**: search, favorites, double-click to play, pause/stop/next, loop, shuffle, volume. Songs go in `config/pvpsaltclient/music` (subfolders work).
 - **Sky Title**: song title / lyrics shown big at the top of the screen. Put a `.lrc` file next to a song (same name) for timed lyrics.
 - **Hitbox**: smoother anti-aliased lines, thickness setting.
+
+## CpvpCrystal, Live and textures
+- **CpvpCrystal** category (ClickCrystals-style, reacts only to your own clicks): Axe Swap, Gap Swap, Pearl Switch, Obsidian Switch, Crystal Switch, Crystal Anchor, Anchor Switch, Breach Swap, Elytra Switch, Totem Overlay, No View Bob, Module List, **Crystal Speed** (crystals placed/broken per second), plus Sword Swap, Click Crystal, Client Crystals, Auto Replenish, Auto Respawn, Auto GG, Auto Walk, Tool Switcher, Crystal Swap, Auto Hit Crystal, Auto Totem and Quick Pearl.
+- **Live** category: Client Name, Nick Hider (your name on your own screen), Anti Vanish (flags invisible / spectator players), Fake FPS, Server Address (size, color, opacity, effects). FPS shows frame time in ms.
+- In the GUI: click a text value to type it, right-click a number to type an exact value.
+- **Texture Manager (B)** ships with starter styles for every category and has Hue / Saturation / Brightness tint sliders.

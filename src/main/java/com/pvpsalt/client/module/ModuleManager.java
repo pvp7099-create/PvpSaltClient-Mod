@@ -35,10 +35,38 @@ public class ModuleManager {
         reg(new DamageIndicator());
         reg(new AutoSpearSwap());
         reg(new AutoStunSlam());
+        // CpvpCrystal
         reg(new CrystalSwap());
         reg(new AutoHitCrystal());
         reg(new AutoTotem());
         reg(new QuickPearl());
+        reg(new AxeSwap());
+        reg(new SwordSwap());
+        reg(new GapSwap());
+        reg(new PearlSwitch());
+        reg(new ObsidianSwitch());
+        reg(new CrystalSwitch());
+        reg(new CrystalAnchor());
+        reg(new AnchorSwitch());
+        reg(new BreachSwap());
+        reg(new ElytraSwitch());
+        reg(new ClickCrystal());
+        reg(new ClientCrystals());
+        reg(new AutoReplenish());
+        reg(new AutoRespawn());
+        reg(new AutoGg());
+        reg(new AutoWalk());
+        reg(new ToolSwitcher());
+        reg(new TotemOverlay());
+        reg(new NoViewBob());
+        reg(new CrystalSpeed());
+        reg(new ModuleList());
+        // Live
+        reg(new ClientName());
+        reg(new NickHider());
+        reg(new AntiVanish());
+        reg(new FakeFps());
+        reg(new ServerAddress());
         // HUD
         reg(new FpsDisplay());
         reg(new PingDisplay());
@@ -89,6 +117,7 @@ public class ModuleManager {
         Minecraft mc = Minecraft.getInstance();
         CombatStats.tick(mc);
         if (mc.player == null || mc.level == null) return;
+        com.pvpsalt.client.util.ClickEdges.tick();
 
         boolean gui = Inputs.key(GUI_KEY);
         if (mc.screen == null) {
@@ -122,6 +151,10 @@ public class ModuleManager {
             if (hide && m instanceof HudModule) continue;
             m.onRender(g);
         }
+    }
+
+    public void onAttack(net.minecraft.world.entity.Entity e) {
+        for (Module m : modules) if (m.enabled) m.onAttack(e);
     }
 
     public void shutdown() {

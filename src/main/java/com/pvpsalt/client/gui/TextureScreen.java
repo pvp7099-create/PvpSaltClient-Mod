@@ -32,6 +32,7 @@ public class TextureScreen extends Screen {
     private double scroll;
     private String status = "";
     private long statusUntil;
+    private int dragSlider = -1;
     private int px, py, W, H;
 
     public TextureScreen() { super(Component.literal("Textures")); }
@@ -198,10 +199,11 @@ public class TextureScreen extends Screen {
 
     private void drawPixels(GuiGraphics g, int[] px, int w, int h, int x, int y, int size) {
         double cell = (double) size / Math.max(w, h);
+        int[] adj = TextureStore.adj(cat());
         int ox = x + (int) ((size - w * cell) / 2), oy = y + (int) ((size - h * cell) / 2);
         for (int j = 0; j < h; j++) {
             for (int i = 0; i < w; i++) {
-                int argb = px[j * w + i];
+                int argb = TextureStore.tint(px[j * w + i], adj);
                 if ((argb >>> 24) < 24) continue;
                 int x0 = ox + (int) Math.floor(i * cell), x1 = ox + (int) Math.floor((i + 1) * cell);
                 int y0 = oy + (int) Math.floor(j * cell), y1 = oy + (int) Math.floor((j + 1) * cell);
@@ -235,8 +237,17 @@ public class TextureScreen extends Screen {
         boolean fav = sel != null && sel.fav();
         btn(g, x + 10, by + 28, (w - 26) / 2, 20, fav ? "Unfavorite" : "Favorite", CARD + 0x101010, mx, my);
         btn(g, x + 16 + (w - 26) / 2, by + 28, (w - 26) / 2, 20, "Vanilla", CARD + 0x101010, mx, my);
-        g.drawString(font, "Double-click a card", x + 10, by + 56, 0xFF5E5E6C, false);
-        g.drawString(font, "to activate it.", x + 10, by + 67, 0xFF5E5E6C, false);
+        int[] ta = TextureStore.adj(cat());
+        String[] tl = {"Hue", "Saturation", "Brightness"};
+        int[] tmax = {360, 200, 200};
+        for (int i = 0; i < 3; i++) {
+            int ty = by + 58 + i * 22;
+            Ui.rr(g, x + 10, ty, w - 20, 16, 4, CARD);
+            int fw = (w - 20) * ta[i] / tmax[i];
+            if (fw > 0) Ui.rr(g, x + 10, ty, Math.max(6, fw), 16, 4, 0xFF3A2F7A);
+            g.drawString(font, tl[i] + " " + ta[i], x + 16, ty + 4, TEXT, false);
+        }
+        btn(g, x + 10, by + 126, w - 20, 16, "Reset tint", CARD + 0x101010, mx, my);
     }
 
     private void btn(GuiGraphics g, int x, int y, int w, int h, String label, int color, int mx, int my) {
@@ -293,7 +304,34 @@ public class TextureScreen extends Screen {
             return true;
         }
         if (Ui.in(mx, my, x + 16 + (w - 26) / 2, by + 28, (w - 26) / 2, 20)) { activate("Vanilla"); return true; }
+        for (int i = 0; i < 3; i++) {
+            if (Ui.in(mx, my, x + 10, by + 58 + i * 22, w - 20, 16)) { dragSlider = i; setSlider(i, mx); return true; }
+        }
+        if (Ui.in(mx, my, x + 10, by + 126, w - 20, 16)) { TextureStore.setAdjust(cat(), 0, 100, 100); say("Tint reset"); return true; }
         return true;
+    }
+
+    private void setSlider(int i, double mx) {
+        int[] max = {360, 200, 200};
+        double t = Math.max(0, Math.min(1, (mx - (inspX() + 10)) / (INSPW - 20)));
+        TextureStore.adj(cat())[i] = (int) Math.round(t * max[i]);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragSlider >= 0) { setSlider(dragSlider, event.x()); return true; }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (dragSlider >= 0) {
+            dragSlider = -1;
+            int[] a = TextureStore.adj(cat());
+            TextureStore.setAdjust(cat(), a[0], a[1], a[2]);
+            say("Tint saved");
+        }
+        return super.mouseReleased(event);
     }
 
     private void activate(String name) {

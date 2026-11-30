@@ -34,6 +34,8 @@ public class ClickGuiScreen extends Screen {
 
     private enum Page {
         COMBAT("Combat", "Legit PvP tools", Category.COMBAT),
+        CPVP("CpvpCrystal", "ClickCrystals-style helpers", Category.CPVP),
+        LIVE("Live", "Name, FPS & server", Category.LIVE),
         HUD("HUD", "On-screen info", Category.HUD),
         VISUALS("Visuals", "Camera & rendering", Category.VISUALS),
         MISC("Misc", "Chat & helpers", Category.UTILITY),
@@ -57,6 +59,8 @@ public class ClickGuiScreen extends Screen {
     private boolean searchFocus, cfgFocus;
     private double scroll;
     private Module listening;
+    private Setting editing;
+    private String editBuf = "";
     private Setting.Num dragging;
     private List<String> configs = new ArrayList<>();
     private int px, py, W, H;
@@ -69,7 +73,18 @@ public class ClickGuiScreen extends Screen {
     protected void init() { calc(); refreshConfigs(); MusicPlayer.refresh(); }
 
     @Override
-    public void removed() { ConfigManager.save(); }
+    public void removed() { commitEdit(); ConfigManager.save(); }
+
+    private void startEdit(Setting s, String initial) { editing = s; editBuf = initial; }
+
+    private void commitEdit() {
+        if (editing == null) return;
+        if (editing instanceof Setting.Text t) t.value = editBuf;
+        else if (editing instanceof Setting.Num n) {
+            try { n.set(Double.parseDouble(editBuf.trim())); } catch (NumberFormatException ignored) { }
+        }
+        editing = null;
+    }
 
     // ---- geometry ---------------------------------------------------------
     private void calc() {
@@ -198,9 +213,8 @@ public class ClickGuiScreen extends Screen {
         g.fill(px + SIDEW - 8, py, px + SIDEW, py + H, SIDE);
 
         // logo
-        rr(g, px + 12, py + 12, 24, 24, 12, accentDim());
-        txt(g, "P", px + 12 + (24 - font.width("P")) / 2, py + 20, accent());
-        g.drawString(font, Component.literal("PvpSaltClient").withStyle(ChatFormatting.BOLD), px + 42, py + 14, TEXT, false);
+        Logo.draw(g, px + 10, py + 10, 28);
+        g.drawString(font, Component.literal(fit(PvpSaltClient.clientName(), SIDEW - 54)).withStyle(ChatFormatting.BOLD), px + 42, py + 14, TEXT, false);
         txt(g, fit("Awesome client at its finest", SIDEW - 54), px + 42, py + 26, DIM);
 
         // feature search
@@ -230,7 +244,7 @@ public class ClickGuiScreen extends Screen {
         // bottom card
         rr(g, px + 10, py + H - 42, SIDEW - 20, 32, 6, CARD);
         txt(g, "*", px + 18, py + H - 34, 0xFF4ADE80);
-        txt(g, "PvpSaltClient", px + 30, py + H - 36, TEXT);
+        txt(g, fit(PvpSaltClient.clientName(), SIDEW - 44), px + 30, py + H - 36, TEXT);
         txt(g, "v1.0.0  RShift: close", px + 30, py + H - 25, DIM);
 
         // header
@@ -292,15 +306,15 @@ public class ClickGuiScreen extends Screen {
                     double t = (n.value - n.min) / (n.max - n.min);
                     g.fill(x + 2, sy + 2, x + 2 + (int) ((w - 4) * t), sy + r.h() - 2, accentDim());
                     txt(g, n.name, x + 10, sy + 6, TEXT);
-                    String v = n.step >= 1 ? String.valueOf(n.i()) : String.format("%.1f", n.value);
-                    txt(g, v, x + w - 10 - font.width(v), sy + 6, DIM);
+                    String v = editing == n ? editBuf + "_" : (n.step >= 1 ? String.valueOf(n.i()) : String.format("%.1f", n.value));
+                    txt(g, v, x + w - 10 - font.width(v), sy + 6, editing == n ? accent() : DIM);
                 } else if (s instanceof Setting.Mode m) {
                     txt(g, m.name, x + 10, sy + 6, TEXT);
                     txt(g, m.get(), x + w - 10 - font.width(m.get()), sy + 6, accent());
                 } else if (s instanceof Setting.Text t) {
-                    txt(g, fit(t.name + " (edit in config file)", w / 2), x + 10, sy + 6, TEXT);
-                    String v = fit(t.value, w / 3);
-                    txt(g, v, x + w - 10 - font.width(v), sy + 6, DIM);
+                    txt(g, fit(t.name, w / 3), x + 10, sy + 6, TEXT);
+                    String v = fit(editing == t ? editBuf + "_" : t.value, w * 2 / 3 - 24);
+                    txt(g, v, x + w - 10 - font.width(v), sy + 6, editing == t ? accent() : DIM);
                 }
             }
             case K_KEY -> {
@@ -371,6 +385,7 @@ public class ClickGuiScreen extends Screen {
         double mx = event.x(), my = event.y();
         int button = event.button();
         listening = null;
+        commitEdit();
         searchFocus = false;
         cfgFocus = false;
 
@@ -421,6 +436,8 @@ public class ClickGuiScreen extends Screen {
                     if (s instanceof Setting.Bool b && button == 0) b.value = !b.value;
                     else if (s instanceof Setting.Mode m) m.cycle(button == 1 ? -1 : 1);
                     else if (s instanceof Setting.Num n && button == 0) { dragging = n; setFromMouse(n, mx); }
+                    else if (s instanceof Setting.Num n2 && button == 1) { startEdit(n2, n2.step >= 1 ? String.valueOf(n2.i()) : String.valueOf(n2.value)); }
+                    else if (s instanceof Setting.Text t2 && button == 0) { startEdit(t2, t2.value); }
                 }
                 case K_KEY -> { if (button == 0) listening = r.m(); }
                 case K_CONFIG -> {
@@ -485,6 +502,12 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
+        if (editing != null) {
+            if (key == 257 || key == 335) commitEdit();
+            else if (key == 256) editing = null;
+            else if (key == 259 && !editBuf.isEmpty()) editBuf = editBuf.substring(0, editBuf.length() - 1);
+            return true;
+        }
         if (listening != null) {
             if (key == 256) { /* escape: cancel */ }
             else if (key == 259 || key == 261) listening.key = -1;
@@ -508,6 +531,11 @@ public class ClickGuiScreen extends Screen {
         int cp = event.codepoint();
         if (Character.isISOControl(cp)) return true;
         String c = new String(Character.toChars(cp));
+        if (editing != null) {
+            if (editing instanceof Setting.Num) { if ((cp >= '0' && cp <= '9') || cp == '.' || cp == '-') editBuf += c; }
+            else if (editBuf.length() < 40) editBuf += c;
+            return true;
+        }
         if (searchFocus && search.length() < 24) { search += c; scroll = 0; return true; }
         if (cfgFocus && cfgText.length() < 32) { cfgText += c; scroll = 0; return true; }
         return super.charTyped(event);

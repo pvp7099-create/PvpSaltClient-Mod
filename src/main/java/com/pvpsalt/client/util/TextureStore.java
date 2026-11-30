@@ -5,7 +5,10 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -56,6 +59,7 @@ public final class TextureStore {
     private static final Map<Path, Preview> CACHE = new HashMap<>();
     private static final Map<String, String> ACTIVE = new HashMap<>();
     private static final Set<String> FAVS = new HashSet<>();
+    private static final Map<String, int[]> ADJ = new HashMap<>();
 
     private TextureStore() {}
 
@@ -71,6 +75,11 @@ public final class TextureStore {
             FAVS.clear();
             if (o.has("active")) o.getAsJsonObject("active").entrySet().forEach(e -> ACTIVE.put(e.getKey(), e.getValue().getAsString()));
             if (o.has("favorites")) o.getAsJsonArray("favorites").forEach(e -> FAVS.add(e.getAsString()));
+            ADJ.clear();
+            if (o.has("tint")) o.getAsJsonObject("tint").entrySet().forEach(e -> {
+                JsonArray ar = e.getValue().getAsJsonArray();
+                ADJ.put(e.getKey(), new int[] {ar.get(0).getAsInt(), ar.get(1).getAsInt(), ar.get(2).getAsInt()});
+            });
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -85,6 +94,9 @@ public final class TextureStore {
             JsonArray f = new JsonArray();
             FAVS.forEach(f::add);
             o.add("favorites", f);
+            JsonObject tint = new JsonObject();
+            ADJ.forEach((k, v) -> { JsonArray ar = new JsonArray(); ar.add(v[0]); ar.add(v[1]); ar.add(v[2]); tint.add(k, ar); });
+            o.add("tint", tint);
             Files.createDirectories(state().getParent());
             Files.writeString(state(), GSON.toJson(o));
         } catch (Exception e) {
@@ -93,6 +105,64 @@ public final class TextureStore {
     }
 
     public static String active(Category c) { return ACTIVE.get(c.id()); }
+
+    // ---- tint (hue / saturation / brightness) ----------------------------------
+    public static int[] adj(Category c) { return ADJ.computeIfAbsent(c.id(), k -> new int[] {0, 100, 100}); }
+
+    public static int tint(int argb, int[] a) {
+        if (a[0] == 0 && a[1] == 100 && a[2] == 100) return argb;
+        int al = argb >>> 24;
+        float[] hsb = Color.RGBtoHSB((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, null);
+        float h = (hsb[0] + a[0] / 360f) % 1f;
+        if (h < 0) h += 1f;
+        float s = Math.min(1f, hsb[1] * a[1] / 100f);
+        float b = Math.min(1f, hsb[2] * a[2] / 100f);
+        return (al << 24) | (Color.HSBtoRGB(h, s, b) & 0xFFFFFF);
+    }
+
+    public static void setAdjust(Category c, int hue, int sat, int bri) {
+        ADJ.put(c.id(), new int[] {hue, sat, bri});
+        save();
+        if (ACTIVE.containsKey(c.id())) apply();
+    }
+
+    /** Copies the starter textures that ship inside the jar (builtin.zip) into config/pvpsaltclient/textures, once. */
+    public static void installBuiltins() {
+        try {
+            Path marker = dir().resolve(".builtin-v1");
+            if (Files.exists(marker)) return;
+            try (InputStream in = TextureStore.class.getResourceAsStream("/assets/pvpsaltclient/builtin.zip")) {
+                if (in == null) return;
+                try (java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(in)) {
+                    java.util.zip.ZipEntry entry;
+                    while ((entry = zin.getNextEntry()) != null) {
+                        if (entry.isDirectory() || !entry.getName().toLowerCase().endsWith(".png")) continue;
+                        Path dst = dir().resolve(entry.getName()).normalize();
+                        if (!dst.startsWith(dir()) || Files.exists(dst)) continue;
+                        Files.createDirectories(dst.getParent());
+                        Files.copy(zin, dst);
+                    }
+                }
+            }
+            Files.createDirectories(dir());
+            Files.writeString(marker, "1");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void writeTinted(Path src, Path dst, int[] a) throws Exception {
+        if (a[0] == 0 && a[1] == 100 && a[2] == 100) {
+            Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING);
+            return;
+        }
+        BufferedImage img = ImageIO.read(src.toFile());
+        BufferedImage out = new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) out.setRGB(x, y, tint(img.getRGB(x, y), a));
+        }
+        ImageIO.write(out, "png", dst.toFile());
+    }
     public static boolean isFav(Category c, String name) { return FAVS.contains(c.id() + "/" + name); }
 
     public static void toggleFav(Category c, String name) {
@@ -181,7 +251,7 @@ public final class TextureStore {
                     Path dst = pack.resolve(target);
                     if (ok) {
                         Files.createDirectories(dst.getParent());
-                        Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING);
+                        writeTinted(src, dst, adj(c));
                         any = true;
                     } else {
                         Files.deleteIfExists(dst);

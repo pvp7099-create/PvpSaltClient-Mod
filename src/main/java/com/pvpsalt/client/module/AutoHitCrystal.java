@@ -12,7 +12,7 @@ public class AutoHitCrystal extends Module {
     private final Setting.Num delay = add(new Setting.Num("Delay (ticks)", 1, 0, 10, 1));
     private int cooldown;
 
-    public AutoHitCrystal() { super("Auto Hit Crystal", "Breaks the end crystal you are looking at.", Category.COMBAT); }
+    public AutoHitCrystal() { super("Auto Hit Crystal", "Breaks the end crystal you are looking at.", Category.CPVP); }
 
     @Override
     public void onTick() {

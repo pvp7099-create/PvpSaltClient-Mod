@@ -5,7 +5,7 @@ import net.minecraft.world.InteractionHand;
 
 /** Key: throws an ender pearl from your hotbar and switches straight back. */
 public class QuickPearl extends Module {
-    public QuickPearl() { super("Quick Pearl", "Key throws a pearl and swaps back.", Category.COMBAT); }
+    public QuickPearl() { super("Quick Pearl", "Key throws a pearl and swaps back.", Category.CPVP); }
 
     @Override
     public void onKey() {

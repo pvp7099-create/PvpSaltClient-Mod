@@ -5,6 +5,7 @@
   "name": "PvpSaltClient",
   "description": "PvP client with a Prestige-style click GUI, HUD, combat and visual modules, Auto Spear Swap and Auto Stun Slam.",
   "authors": ["PvpSalt"],
+  "icon": "assets/pvpsaltclient/logo.png",
   "environment": "client",
   "entrypoints": { "client": ["com.pvpsalt.client.PvpSaltClient"] },
   "mixins": ["pvpsaltclient.mixins.json"],

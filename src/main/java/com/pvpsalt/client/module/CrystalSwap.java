@@ -7,7 +7,7 @@ import com.pvpsalt.client.util.ItemUtil;
 public class CrystalSwap extends Module {
     private final Setting.Mode alt = add(new Setting.Mode("Alternate item", 0, "Obsidian", "Sword", "Respawn Anchor", "Glowstone"));
 
-    public CrystalSwap() { super("Crystal Swap", "Key swaps end crystal <-> obsidian/sword/anchor.", Category.COMBAT); }
+    public CrystalSwap() { super("Crystal Swap", "Key swaps end crystal <-> obsidian/sword/anchor.", Category.CPVP); }
 
     @Override
     public void onKey() {
