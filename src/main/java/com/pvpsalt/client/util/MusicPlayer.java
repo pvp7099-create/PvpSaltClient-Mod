@@ -122,6 +122,8 @@ public final class MusicPlayer {
         return idx < 0 ? null : l[idx];
     }
 
+    public static void reloadLyrics() { Path c = current; if (c != null) loadLyrics(c); }
+
     private static void loadLyrics(Path song) {
         lrcTimes = new long[0];
         lrcLines = new String[0];

@@ -3,6 +3,7 @@ package com.pvpsalt.client.gui;
 import com.pvpsalt.client.PvpSaltClient;
 import com.pvpsalt.client.module.ModuleManager;
 import com.pvpsalt.client.module.MusicModule;
+import com.pvpsalt.client.util.Downloader;
 import com.pvpsalt.client.util.MusicPlayer;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -22,7 +23,8 @@ public class SoundboardScreen extends Screen {
     private static final int ROWH = 26, GAP = 3, BARH = 84;
 
     private String search = "";
-    private boolean searchFocus, favOnly, draggingVol;
+    private boolean searchFocus, favOnly, draggingVol, downloads, urlFocus;
+    private String urlBuf = "";
     private double scroll;
     private Path selected;
     private int px, py, W, H;
@@ -61,9 +63,9 @@ public class SoundboardScreen extends Screen {
     private MusicModule music() { return PvpSaltClient.modules.get(MusicModule.class); }
 
     // volume slider geometry
-    private int volX() { return px + W - 190; }
+    private int volX() { return px + W - 150; }
     private int volY() { return py + H - 28; }
-    private static final int VOLW = 170;
+    private static final int VOLW = 130;
 
     // ---- render -------------------------------------------------------------
     @Override
@@ -76,13 +78,16 @@ public class SoundboardScreen extends Screen {
         g.drawString(font, font.plainSubstrByWidth(MusicPlayer.dir().toString(), W - 40, true), px + 16, py + 24, DIM, false);
 
         // search + tabs
-        Ui.rr(g, px + 14, py + 40, W - 150, 24, 6, CARD);
-        if (searchFocus) g.fill(px + 18, py + 63, px + W - 140, py + 64, ACCENT);
+        Ui.rr(g, px + 14, py + 40, W - 230, 24, 6, CARD);
+        if (searchFocus) g.fill(px + 18, py + 63, px + W - 220, py + 64, ACCENT);
         boolean blink = (System.currentTimeMillis() / 500) % 2 == 0;
         String sh = search.isEmpty() && !searchFocus ? "Search sounds..." : search + (searchFocus && blink ? "_" : "");
-        g.drawString(font, font.plainSubstrByWidth(sh, W - 170), px + 22, py + 48, search.isEmpty() ? DIM : TEXT, false);
-        tab(g, px + W - 128, py + 42, 40, "All", !favOnly, mx, my);
-        tab(g, px + W - 84, py + 42, 70, "Favorites", favOnly, mx, my);
+        g.drawString(font, font.plainSubstrByWidth(sh, W - 250), px + 22, py + 48, search.isEmpty() ? DIM : TEXT, false);
+        tab(g, px + W - 206, py + 42, 36, "All", !favOnly && !downloads, mx, my);
+        tab(g, px + W - 166, py + 42, 62, "Favorites", favOnly && !downloads, mx, my);
+        tab(g, px + W - 100, py + 42, 86, "Downloads", downloads, mx, my);
+
+        if (downloads) { drawDownloads(g, mx, my); drawBar(g, mx, my); return; }
 
         // list
         List<Path> songs = list();
@@ -141,6 +146,8 @@ public class SoundboardScreen extends Screen {
         btn(g, x + 120, by, 44, 20, "Next", CARD + 0x101010, mx, my);
         btn(g, x + 168, by, 60, 20, "Loop " + (m != null && m.loop() ? "on" : "off"), m != null && m.loop() ? 0xFF2B2450 : CARD + 0x101010, mx, my);
         btn(g, x + 232, by, 74, 20, "Shuffle " + (m != null && m.shuffle() ? "on" : "off"), m != null && m.shuffle() ? 0xFF2B2450 : CARD + 0x101010, mx, my);
+        btn(g, x + 310, by, 76, 20, "Get lyrics", CARD + 0x101010, mx, my);
+        if (!Downloader.status().isEmpty()) g.drawString(font, font.plainSubstrByWidth(Downloader.status(), w - 24), x + 12, y + 60, DIM, false);
 
         g.drawString(font, "Vol", volX() - 22, volY() + 3, DIM, false);
         Ui.rr(g, volX(), volY(), VOLW, 12, 5, CARD);
@@ -148,6 +155,25 @@ public class SoundboardScreen extends Screen {
         Ui.rr(g, volX(), volY(), Math.max(8, VOLW * vol / 100), 12, 5, ACCENT);
         String v = vol + "%";
         g.drawString(font, v, volX() + VOLW / 2 - font.width(v) / 2, volY() + 2, TEXT, false);
+    }
+
+    // ---- downloads tab ------------------------------------------------------
+    private int boxW() { return W - 28 - 130; }
+
+    private void drawDownloads(GuiGraphics g, int mx, int my) {
+        int top = listTop(), x = px + 14;
+        g.drawString(font, "Download a song from a direct link (.mp3 / .wav):", x + 4, top + 4, TEXT, false);
+        Ui.rr(g, x, top + 20, boxW(), 24, 6, CARD);
+        if (urlFocus) g.fill(x + 4, top + 43, x + boxW() - 4, top + 44, ACCENT);
+        boolean blink = (System.currentTimeMillis() / 500) % 2 == 0;
+        String u = urlBuf.isEmpty() && !urlFocus ? "https://example.com/song.mp3" : urlBuf + (urlFocus && blink ? "_" : "");
+        g.drawString(font, font.plainSubstrByWidth(u, boxW() - 14, true), x + 7, top + 28, urlBuf.isEmpty() ? DIM : TEXT, false);
+        btn(g, x + boxW() + 6, top + 20, 56, 24, "Paste", CARD + 0x101010, mx, my);
+        btn(g, x + boxW() + 66, top + 20, 64, 24, "Download", ACCENT, mx, my);
+        g.drawString(font, font.plainSubstrByWidth(Downloader.status().isEmpty() ? "Ready." : Downloader.status(), W - 40), x + 4, top + 54, GREEN, false);
+        g.drawString(font, "YouTube links cannot be downloaded here (not allowed by YouTube).", x + 4, top + 74, DIM, false);
+        g.drawString(font, "Use a direct file link, or put songs in the folder shown at the top.", x + 4, top + 86, DIM, false);
+        g.drawString(font, "\"Get lyrics\" (bottom) saves synced lyrics for the playing song from lrclib.net.", x + 4, top + 98, DIM, false);
     }
 
     private void btn(GuiGraphics g, int x, int y, int w, int h, String label, int color, int mx, int my) {
@@ -169,11 +195,22 @@ public class SoundboardScreen extends Screen {
         calc();
         double mx = event.x(), my = event.y();
         searchFocus = false;
+        urlFocus = false;
         if (event.button() != 0) return true;
 
-        if (Ui.in(mx, my, px + 14, py + 40, W - 150, 24)) { searchFocus = true; return true; }
-        if (Ui.in(mx, my, px + W - 128, py + 42, 40, 20)) { favOnly = false; scroll = 0; return true; }
-        if (Ui.in(mx, my, px + W - 84, py + 42, 70, 20)) { favOnly = true; scroll = 0; return true; }
+        if (Ui.in(mx, my, px + 14, py + 40, W - 230, 24)) { searchFocus = true; return true; }
+        if (Ui.in(mx, my, px + W - 206, py + 42, 36, 20)) { favOnly = false; downloads = false; scroll = 0; return true; }
+        if (Ui.in(mx, my, px + W - 166, py + 42, 62, 20)) { favOnly = true; downloads = false; scroll = 0; return true; }
+        if (Ui.in(mx, my, px + W - 100, py + 42, 86, 20)) { downloads = true; return true; }
+        if (downloads) {
+            int top = listTop(), x0 = px + 14;
+            if (Ui.in(mx, my, x0, top + 20, boxW(), 24)) { urlFocus = true; return true; }
+            if (Ui.in(mx, my, x0 + boxW() + 6, top + 20, 56, 24)) {
+                urlBuf = net.minecraft.client.Minecraft.getInstance().keyboardHandler.getClipboard().trim();
+                return true;
+            }
+            if (Ui.in(mx, my, x0 + boxW() + 66, top + 20, 64, 24)) { Downloader.download(urlBuf); return true; }
+        }
 
         int x = px + 14, y = py + H - BARH, by = y + 38;
         MusicModule m = music();
@@ -182,10 +219,14 @@ public class SoundboardScreen extends Screen {
         if (Ui.in(mx, my, x + 120, by, 44, 20)) { MusicPlayer.next(); return true; }
         if (Ui.in(mx, my, x + 168, by, 60, 20)) { if (m != null) m.toggleLoop(); return true; }
         if (Ui.in(mx, my, x + 232, by, 74, 20)) { if (m != null) m.toggleShuffle(); return true; }
+        if (Ui.in(mx, my, x + 310, by, 76, 20)) {
+            if (MusicPlayer.current() != null) Downloader.fetchLyrics(MusicPlayer.current(), MusicPlayer.title());
+            return true;
+        }
         if (Ui.in(mx, my, volX() - 4, volY() - 4, VOLW + 8, 20)) { draggingVol = true; setVolume(mx); return true; }
 
         int top = listTop();
-        if (Ui.in(mx, my, px + 14, top, W - 28, listH())) {
+        if (!downloads && Ui.in(mx, my, px + 14, top, W - 28, listH())) {
             List<Path> songs = list();
             for (int i = 0; i < songs.size(); i++) {
                 int sy = top + i * (ROWH + GAP) - (int) scroll;
@@ -222,6 +263,12 @@ public class SoundboardScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
+        if (urlFocus) {
+            if (key == 259 && !urlBuf.isEmpty()) urlBuf = urlBuf.substring(0, urlBuf.length() - 1);
+            else if (key == 256) urlFocus = false;
+            else if (key == 257 || key == 335) Downloader.download(urlBuf);
+            return true;
+        }
         if (searchFocus) {
             if (key == 259 && !search.isEmpty()) { search = search.substring(0, search.length() - 1); scroll = 0; }
             else if (key == 256) searchFocus = false;
@@ -233,6 +280,10 @@ public class SoundboardScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (urlFocus && urlBuf.length() < 300 && !Character.isISOControl(event.codepoint())) {
+            urlBuf += new String(Character.toChars(event.codepoint()));
+            return true;
+        }
         if (searchFocus && search.length() < 24 && !Character.isISOControl(event.codepoint())) {
             search += new String(Character.toChars(event.codepoint()));
             scroll = 0;

@@ -25,11 +25,11 @@ import net.minecraft.network.chat.Component;
 
 /** Dark sidebar GUI: logo, feature search, page list, rounded cards, Configs / Themes / Settings pages. */
 public class ClickGuiScreen extends Screen {
-    private static final int BG = 0xF010101A, SIDE = 0xFF0C0C13, CARD = 0xFF171720, HOVER = 0xFF1F1F2B,
+    private static int BG = 0xF010101A, SIDE = 0xFF0C0C13, CARD = 0xFF171720, HOVER = 0xFF1F1F2B,
         TEXT = 0xFFECECF1, DIM = 0xFF80808F, OFF = 0xFF353541, LINE = 0xFF22222E;
-    private static final int SIDEW = 150, GAP = 3, SH = 20;
+    private static final int SIDEW = 150, GAP = 3, SH = 20, GRIDH = 58;
     private static final int K_MODULE = 0, K_SETTING = 1, K_KEY = 2, K_CONFIG = 3, K_THEME = 4, K_OPT = 5,
-        K_MCTRL = 6, K_SONG = 7, K_INFO = 8;
+        K_MCTRL = 6, K_SONG = 7, K_INFO = 8, K_GRID = 9, K_BACK = 10;
     private static final int[] MC_W = {66, 50, 50, 62};
 
     private enum Page {
@@ -59,6 +59,7 @@ public class ClickGuiScreen extends Screen {
     private boolean searchFocus, cfgFocus;
     private double scroll;
     private Module listening;
+    private Module openModule;
     private Setting editing;
     private String editBuf = "";
     private Setting.Num dragging;
@@ -87,6 +88,18 @@ public class ClickGuiScreen extends Screen {
     }
 
     // ---- geometry ---------------------------------------------------------
+    private void palette() {
+        if (Theme.index == Theme.GOLD) {
+            BG = 0xF0100D09; SIDE = 0xFF0C0A07; CARD = 0xFF1A1511; HOVER = 0xFF251E17;
+            TEXT = 0xFFF3E7D0; DIM = 0xFF9C8F7A; OFF = 0xFF3A3128; LINE = 0xFF2A2219;
+        } else {
+            BG = 0xF010101A; SIDE = 0xFF0C0C13; CARD = 0xFF171720; HOVER = 0xFF1F1F2B;
+            TEXT = 0xFFECECF1; DIM = 0xFF80808F; OFF = 0xFF353541; LINE = 0xFF22222E;
+        }
+    }
+
+    private int gridW() { return (cw() - 16) / 3; }
+
     private void calc() {
         W = Math.min(620, width - 16);
         H = Math.min(400, height - 16);
@@ -148,6 +161,18 @@ public class ClickGuiScreen extends Screen {
             } else {
                 list.addAll(mm.byCategory(page.cat));
             }
+            if (Theme.grid) {
+                if (openModule != null) {
+                    rows.add(new Row(K_BACK, openModule, null, null, 0, y, 26)); y += 26 + GAP + 4;
+                    for (Setting s : openModule.settings) { rows.add(new Row(K_SETTING, openModule, s, null, 0, y, SH)); y += SH + GAP; }
+                    rows.add(new Row(K_KEY, openModule, null, null, 0, y, SH));
+                } else {
+                    for (int i = 0; i < list.size(); i++) {
+                        rows.add(new Row(K_GRID, list.get(i), null, null, i % 3, (i / 3) * (GRIDH + 8), GRIDH));
+                    }
+                }
+                return rows;
+            }
             for (Module m : list) {
                 rows.add(new Row(K_MODULE, m, null, null, 0, y, mh())); y += mh() + GAP;
                 if (expanded.contains(m)) {
@@ -176,7 +201,7 @@ public class ClickGuiScreen extends Screen {
         } else if (page == Page.THEMES) {
             for (int i = 0; i < Theme.NAMES.length; i++) { rows.add(new Row(K_THEME, null, null, Theme.NAMES[i], i, y, 30)); y += 30 + GAP; }
         } else {
-            for (int i = 0; i < 2; i++) { rows.add(new Row(K_OPT, null, null, null, i, y, 28)); y += 28 + GAP; }
+            for (int i = 0; i < 3; i++) { rows.add(new Row(K_OPT, null, null, null, i, y, 28)); y += 28 + GAP; }
         }
         return rows;
     }
@@ -186,8 +211,8 @@ public class ClickGuiScreen extends Screen {
         scroll = Math.max(0, Math.min(scroll, Math.max(0, total - listH())));
     }
 
-    private int rowX(Row r) { return (r.kind() == K_SETTING || r.kind() == K_KEY) ? cx() + 16 : cx(); }
-    private int rowW(Row r) { return (r.kind() == K_SETTING || r.kind() == K_KEY) ? cw() - 16 : cw(); }
+    private int rowX(Row r) { if (r.kind() == K_GRID) return cx() + r.idx() * (gridW() + 8); return (r.kind() == K_SETTING || r.kind() == K_KEY) ? cx() + 16 : cx(); }
+    private int rowW(Row r) { if (r.kind() == K_GRID) return gridW(); return (r.kind() == K_SETTING || r.kind() == K_KEY) ? cw() - 16 : cw(); }
 
     // config card buttons: 0 apply, 1 share, 2 delete
     private int cfgBtnX(Row r, int which) {
@@ -207,6 +232,7 @@ public class ClickGuiScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         calc();
+        palette();
         if (Theme.dim) g.fill(0, 0, width, height, 0x90000000);
         rr(g, px, py, W, H, 8, BG);
         rr(g, px, py, SIDEW, H, 8, SIDE);
@@ -287,6 +313,33 @@ public class ClickGuiScreen extends Screen {
         boolean hover = in(mx, my, x, sy, w, r.h()) && my >= top && my <= top + lh;
         int bg = hover ? HOVER : CARD;
         switch (r.kind()) {
+            case K_GRID -> {
+                Module m = r.m();
+                rr(g, x, sy, w, r.h(), 8, bg);
+                if (m.enabled) Ui.outline(g, x, sy, w, r.h(), accent());
+                rr(g, x + 10, sy + 10, 32, 32, 8, m.enabled ? accent() : accentDim());
+                String ini = m.name.substring(0, 1).toUpperCase();
+                g.drawString(font, ini, x + 10 + (32 - font.width(ini)) / 2, sy + 22, m.enabled ? 0xFF1A1208 : accent(), false);
+                txt(g, fit(m.name, w - 96), x + 50, sy + 10, m.enabled ? TEXT : 0xFFC9BFAE);
+                String ver = "v1.0.0";
+                txt(g, ver, x + w - 8 - font.width(ver), sy + 10, DIM);
+                int tx = x + 50;
+                String[] tags = (m.hold || m.key >= 0) ? new String[] {m.category.label, "Key"} : new String[] {m.category.label};
+                for (String tg : tags) {
+                    int tw = font.width(tg) + 10;
+                    if (tx + tw > x + w - 26) break;
+                    rr(g, tx, sy + 28, tw, 12, 6, accent());
+                    g.drawString(font, tg, tx + 5, sy + 30, 0xFF1A1208, false);
+                    tx += tw + 4;
+                }
+                int gx = x + w - 20, gy = sy + r.h() - 20;
+                rr(g, gx, gy, 14, 14, 7, hover ? HOVER : OFF);
+                rr(g, gx + 4, gy + 4, 6, 6, 3, DIM);
+            }
+            case K_BACK -> {
+                rr(g, x, sy, w, r.h(), 6, bg);
+                txt(g, "< Back   " + r.m().name, x + 10, sy + (r.h() - 8) / 2, accent());
+            }
             case K_MODULE -> {
                 Module m = r.m();
                 rr(g, x, sy, w, r.h(), 6, bg);
@@ -315,6 +368,9 @@ public class ClickGuiScreen extends Screen {
                     txt(g, fit(t.name, w / 3), x + 10, sy + 6, TEXT);
                     String v = fit(editing == t ? editBuf + "_" : t.value, w * 2 / 3 - 24);
                     txt(g, v, x + w - 10 - font.width(v), sy + 6, editing == t ? accent() : DIM);
+                } else if (s instanceof Setting.Button b2) {
+                    rr(g, x, sy, w, r.h(), 5, hover ? accent() : accentDim());
+                    txt(g, b2.name, x + (w - font.width(b2.name)) / 2, sy + 6, TEXT);
                 }
             }
             case K_KEY -> {
@@ -366,8 +422,8 @@ public class ClickGuiScreen extends Screen {
             }
             default -> {
                 rr(g, x, sy, w, r.h(), 6, bg);
-                boolean on = r.idx() == 0 ? Theme.showDesc : Theme.dim;
-                txt(g, r.idx() == 0 ? "Show module descriptions" : "Dim game behind menu", x + 12, sy + 10, TEXT);
+                boolean on = r.idx() == 0 ? Theme.showDesc : (r.idx() == 1 ? Theme.dim : Theme.grid);
+                txt(g, r.idx() == 0 ? "Show module descriptions (list layout)" : (r.idx() == 1 ? "Dim game behind menu" : "Card grid layout (gold style)"), x + 12, sy + 10, TEXT);
                 toggle(g, x + w - 42, sy + 7, on);
             }
         }
@@ -395,7 +451,7 @@ public class ClickGuiScreen extends Screen {
         Page[] pages = Page.values();
         for (int i = 0; i < pages.length; i++) {
             if (in(mx, my, px + 8, py + 78 + i * nh, SIDEW - 16, nh - 2)) {
-                page = pages[i]; search = ""; scroll = 0;
+                page = pages[i]; search = ""; scroll = 0; openModule = null;
                 if (page == Page.CONFIGS) refreshConfigs();
                 if (page == Page.MUSIC) MusicPlayer.refresh();
                 return true;
@@ -427,6 +483,13 @@ public class ClickGuiScreen extends Screen {
             int sy = top + r.y() - (int) scroll;
             if (!in(mx, my, rowX(r), sy, rowW(r), r.h())) continue;
             switch (r.kind()) {
+                case K_GRID -> {
+                    int gw = rowW(r);
+                    boolean gear = mx >= rowX(r) + gw - 26 && my >= sy + r.h() - 26;
+                    if (gear || button == 1) { openModule = r.m(); scroll = 0; }
+                    else if (button == 0) r.m().toggle();
+                }
+                case K_BACK -> { openModule = null; scroll = 0; }
                 case K_MODULE -> {
                     if (button == 0) r.m().toggle();
                     else if (button == 1) { if (!expanded.remove(r.m())) expanded.add(r.m()); }
@@ -438,6 +501,7 @@ public class ClickGuiScreen extends Screen {
                     else if (s instanceof Setting.Num n && button == 0) { dragging = n; setFromMouse(n, mx); }
                     else if (s instanceof Setting.Num n2 && button == 1) { startEdit(n2, n2.step >= 1 ? String.valueOf(n2.i()) : String.valueOf(n2.value)); }
                     else if (s instanceof Setting.Text t2 && button == 0) { startEdit(t2, t2.value); }
+                    else if (s instanceof Setting.Button bt && button == 0) { bt.action.run(); }
                 }
                 case K_KEY -> { if (button == 0) listening = r.m(); }
                 case K_CONFIG -> {
@@ -467,7 +531,7 @@ public class ClickGuiScreen extends Screen {
                 }
                 case K_INFO -> { }
                 case K_THEME -> Theme.index = r.idx();
-                default -> { if (r.idx() == 0) Theme.showDesc = !Theme.showDesc; else Theme.dim = !Theme.dim; }
+                default -> { if (r.idx() == 0) Theme.showDesc = !Theme.showDesc; else if (r.idx() == 1) Theme.dim = !Theme.dim; else Theme.grid = !Theme.grid; }
             }
             return true;
         }
@@ -536,7 +600,7 @@ public class ClickGuiScreen extends Screen {
             else if (editBuf.length() < 40) editBuf += c;
             return true;
         }
-        if (searchFocus && search.length() < 24) { search += c; scroll = 0; return true; }
+        if (searchFocus && search.length() < 24) { search += c; scroll = 0; openModule = null; return true; }
         if (cfgFocus && cfgText.length() < 32) { cfgText += c; scroll = 0; return true; }
         return super.charTyped(event);
     }

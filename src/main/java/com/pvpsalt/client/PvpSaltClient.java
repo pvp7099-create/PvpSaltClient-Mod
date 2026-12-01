@@ -59,7 +59,8 @@ public class PvpSaltClient implements ClientModInitializer {
             }
             return InteractionResult.PASS;
         });
-        ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> NickHider.modify(message));
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> NickHider.intercept(message, overlay));
+        ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) -> NickHider.intercept(message, false));
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             modules.shutdown();

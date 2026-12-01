@@ -38,6 +38,8 @@ final class ClickCrystal extends Module {
         if (b == null || !(id.equals("obsidian") || id.equals("bedrock"))) return;
         mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, b);
         p.swing(InteractionHand.MAIN_HAND);
+        mc.gameMode.stopDestroyBlock();
+        mc.options.keyAttack.setDown(false);
     }
 }
 

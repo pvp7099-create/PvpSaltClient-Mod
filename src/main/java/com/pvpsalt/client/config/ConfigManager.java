@@ -75,6 +75,7 @@ public final class ConfigManager {
             gui.addProperty("theme", Theme.index);
             gui.addProperty("showDesc", Theme.showDesc);
             gui.addProperty("dim", Theme.dim);
+            gui.addProperty("grid", Theme.grid);
             root.add("_gui", gui);
             Files.writeString(file(), GSON.toJson(root));
         } catch (Exception e) {
@@ -93,6 +94,8 @@ public final class ConfigManager {
                 if (gui.has("theme")) Theme.index = gui.get("theme").getAsInt();
                 if (gui.has("showDesc")) Theme.showDesc = gui.get("showDesc").getAsBoolean();
                 if (gui.has("dim")) Theme.dim = gui.get("dim").getAsBoolean();
+                if (gui.has("grid")) Theme.grid = gui.get("grid").getAsBoolean();
+                else Theme.index = Theme.GOLD; // configs saved before the gold card style existed
             }
         } catch (Exception e) {
             e.printStackTrace();

@@ -31,3 +31,12 @@ Config: `config/pvpsaltclient.json`
 - **Live** category: Client Name, Nick Hider (your name on your own screen), Anti Vanish (flags invisible / spectator players), Fake FPS, Server Address (size, color, opacity, effects). FPS shows frame time in ms.
 - In the GUI: click a text value to type it, right-click a number to type an exact value.
 - **Texture Manager (B)** ships with starter styles for every category and has Hue / Saturation / Brightness tint sliders.
+
+## Latest additions
+- **Gold card GUI** (Right Shift): module cards in a 3-column grid; click a card to toggle, click the gear (or right-click) for its settings. Switch layout / theme in the Settings and Themes pages.
+- **Auto Spear Swap**: press **V** to swap between your spear and your chosen item (it returns to your previous slot if that item is not on the hotbar). Other triggers are still in the settings.
+- **Auto Stun Slam**: trigger "Shield click" (default) - right-click with a shield in either hand while you look at a player and it does axe hit then mace hit. Other triggers: shield select, key, auto.
+- **Freelook** (hold Left Alt) and **Freecam** (G) - these use optional camera mixins (`pvpsaltclient.camera.mixins.json`); if the game version differs they simply do nothing.
+- **Live**: Fake Chat (bind a key; local-only chat), Nick Hider (rewrites chat + system messages on your screen), Anti Vanish (now also checks /msg tab-complete), Server Address with text styles and a style gallery.
+- **Soundboard (U)**: Downloads tab (direct .mp3/.wav links) and "Get lyrics" (synced lyrics from lrclib.net). YouTube downloading is not supported.
+- Texture Manager: more categories (Pickaxe, Bow, Glowstone, Cobweb, Bottle).

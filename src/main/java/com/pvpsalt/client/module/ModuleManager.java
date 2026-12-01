@@ -67,6 +67,7 @@ public class ModuleManager {
         reg(new AntiVanish());
         reg(new FakeFps());
         reg(new ServerAddress());
+        reg(new FakeChat());
         // HUD
         reg(new FpsDisplay());
         reg(new PingDisplay());
@@ -89,6 +90,8 @@ public class ModuleManager {
         reg(new Fullbright());
         reg(new AutoPerspective());
         reg(new Hitbox());
+        reg(new Freelook());
+        reg(new Freecam());
         reg(new TextureManagerModule());
         // Utility
         reg(new DropPrevention());

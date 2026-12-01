@@ -52,6 +52,11 @@ public final class TextureStore {
         new Category("axe", "Axe", new String[] {T + "item/netherite_axe.png", T + "item/diamond_axe.png"}),
         new Category("mace", "Mace", new String[] {T + "item/mace.png"}),
         new Category("spear", "Spear", new String[] {T + "item/netherite_spear.png", T + "item/diamond_spear.png"}),
+        new Category("pickaxe", "Pickaxe", new String[] {T + "item/netherite_pickaxe.png", T + "item/diamond_pickaxe.png"}),
+        new Category("bow", "Bow", new String[] {T + "item/bow.png"}),
+        new Category("glowstone", "Glowstone", new String[] {T + "block/glowstone.png"}),
+        new Category("cobweb", "Cobweb", new String[] {T + "block/cobweb.png"}),
+        new Category("bottle", "Bottle", new String[] {T + "item/experience_bottle.png"}),
     };
 
     private static final String PACK = "PvpSaltTextures";

@@ -54,4 +54,12 @@ public abstract class Setting {
         @Override public JsonElement save() { return new JsonPrimitive(value); }
         @Override public void load(JsonElement e) { value = e.getAsString(); }
     }
+
+    /** A button row in the GUI that runs an action when clicked. */
+    public static class Button extends Setting {
+        public final Runnable action;
+        public Button(String name, Runnable action) { super(name); this.action = action; }
+        @Override public JsonElement save() { return com.google.gson.JsonNull.INSTANCE; }
+        @Override public void load(JsonElement e) { }
+    }
 }

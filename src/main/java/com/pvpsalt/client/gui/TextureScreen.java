@@ -32,6 +32,7 @@ public class TextureScreen extends Screen {
     private double scroll;
     private String status = "";
     private long statusUntil;
+    private double catScroll;
     private int dragSlider = -1;
     private int px, py, W, H;
 
@@ -112,9 +113,10 @@ public class TextureScreen extends Screen {
 
         // categories
         Ui.rr(g, px + 8, py + HEADH + 8, SIDEW, H - HEADH - 16, 6, PANEL);
+        g.enableScissor(px + 8, py + HEADH + 10, px + 8 + SIDEW, py + H - 10);
         for (int i = 0; i < TextureStore.CATS.length; i++) {
             Category c = TextureStore.CATS[i];
-            int ry = py + HEADH + 12 + i * 32;
+            int ry = py + HEADH + 12 + i * 32 - (int) catScroll;
             boolean sel = i == catIndex;
             boolean hov = Ui.in(mx, my, px + 12, ry, SIDEW - 8, 30);
             if (sel) Ui.rr(g, px + 12, ry, SIDEW - 8, 30, 5, 0xFF1F2A22);
@@ -127,6 +129,8 @@ public class TextureScreen extends Screen {
             String n = String.valueOf(TextureStore.count(c));
             g.drawString(font, n, px + 8 + SIDEW - 8 - font.width(n), ry + 4, 0xFF5E5E6C, false);
         }
+
+        g.disableScissor();
 
         // middle: title + filters
         int mx0 = midX();
@@ -267,7 +271,7 @@ public class TextureScreen extends Screen {
         if (Ui.in(mx, my, px + W - 30, py + 8, 20, 20)) { onClose(); return true; }
 
         for (int i = 0; i < TextureStore.CATS.length; i++) {
-            if (Ui.in(mx, my, px + 12, py + HEADH + 12 + i * 32, SIDEW - 8, 30)) {
+            if (my < py + H - 10 && Ui.in(mx, my, px + 12, py + HEADH + 12 + i * 32 - (int) catScroll, SIDEW - 8, 30)) {
                 catIndex = i; selected = null; scroll = 0; search = ""; return true;
             }
         }
@@ -348,6 +352,10 @@ public class TextureScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (mx < px + 8 + SIDEW) {
+            catScroll = Math.max(0, Math.min(catScroll - sy * 24, Math.max(0, TextureStore.CATS.length * 32 - (H - HEADH - 24))));
+            return true;
+        }
         scroll -= sy * 24;
         clampScroll(entries().size());
         return true;

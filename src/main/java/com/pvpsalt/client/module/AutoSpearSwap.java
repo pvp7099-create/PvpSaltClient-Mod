@@ -17,7 +17,7 @@ import org.lwjgl.glfw.GLFW;
 public class AutoSpearSwap extends Module {
     private final Setting.Mode swapItem = add(new Setting.Mode("Swap with", 0,
         "Wind Charge", "Mace", "Sword", "Axe", "Trident", "Ender Pearl", "Golden Apple", "Totem"));
-    private final Setting.Mode trigger = add(new Setting.Mode("Trigger", 3, "Range", "Wind charge in air", "Key only", "Lunge swap (hold key)"));
+    private final Setting.Mode trigger = add(new Setting.Mode("Trigger", 2, "Range", "Wind charge in air", "Key only", "Lunge swap (hold key)"));
     private final Setting.Mode carrier = add(new Setting.Mode("Lunge: between jabs", 0, "Previous item", "Empty hand"));
     private final Setting.Num interval = add(new Setting.Num("Lunge: interval (ticks)", 5, 1, 40, 1));
     private final Setting.Num itemSlot = add(new Setting.Num("Swap item slot (0=auto)", 0, 0, 9, 1));
@@ -29,9 +29,10 @@ public class AutoSpearSwap extends Module {
     private final Setting.Num delay = add(new Setting.Num("Swap delay (ticks)", 1, 0, 10, 1));
     private int cooldown, pending, lungeCd, lungeStage, origSlot = -1;
     private boolean swapped, prevRc, wasHeld;
+    private int lastSlot = -1;
 
     public AutoSpearSwap() {
-        super("Auto Spear Swap", "Lunge swap (hold key V), or swap spear <-> an item you pick.", Category.COMBAT);
+        super("Auto Spear Swap", "Press V to swap spear <-> your item (or use another trigger).", Category.COMBAT);
         key = GLFW.GLFW_KEY_V;
     }
 
@@ -56,10 +57,15 @@ public class AutoSpearSwap extends Module {
         if (mc.player == null || mc.screen != null) return;
         int spear = ItemUtil.resolve(spearSlot, ItemUtil::isSpear);
         int other = ItemUtil.resolve(itemSlot, this::matches);
-        if (spear < 0 && other < 0) return;
         int cur = ItemUtil.selected();
-        if (cur == spear && other >= 0) ItemUtil.select(other);
-        else if (spear >= 0) ItemUtil.select(spear);
+        if (spear < 0) return;
+        if (cur != spear) {
+            lastSlot = cur;
+            ItemUtil.select(spear);
+        } else {
+            int back = (other >= 0 && other != spear) ? other : lastSlot;
+            if (back >= 0) ItemUtil.select(back);
+        }
     }
 
     @Override
