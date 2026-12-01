@@ -60,6 +60,7 @@ public class ClickGuiScreen extends Screen {
     private double scroll;
     private Module listening;
     private Module openModule;
+    private double navScroll;
     private Setting editing;
     private String editBuf = "";
     private Setting.Num dragging;
@@ -98,7 +99,9 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    private int gridW() { return (cw() - 16) / 3; }
+    private int gridCols() { return cw() >= 440 ? 3 : (cw() >= 280 ? 2 : 1); }
+
+    private int gridW() { int c = gridCols(); return (cw() - (c - 1) * 8) / c; }
 
     private void calc() {
         W = Math.min(620, width - 16);
@@ -110,7 +113,7 @@ public class ClickGuiScreen extends Screen {
     private int accent() { return Theme.accent(); }
     private int accentDim() { return (Theme.accent() & 0x00FFFFFF) | 0x55000000; }
     private int mh() { return Theme.showDesc ? 34 : 26; }
-    private int navH() { return Math.min(30, (H - 90 - 56) / Page.values().length); }
+    private int navH() { return Math.max(20, Math.min(30, (H - 90 - 56) / Page.values().length)); }
     private int cx() { return px + SIDEW + 14; }
     private int cw() { return W - SIDEW - 28; }
     private int listTop() { return page == Page.CONFIGS && search.isEmpty() ? py + 96 : py + 58; }
@@ -168,7 +171,7 @@ public class ClickGuiScreen extends Screen {
                     rows.add(new Row(K_KEY, openModule, null, null, 0, y, SH));
                 } else {
                     for (int i = 0; i < list.size(); i++) {
-                        rows.add(new Row(K_GRID, list.get(i), null, null, i % 3, (i / 3) * (GRIDH + 8), GRIDH));
+                        rows.add(new Row(K_GRID, list.get(i), null, null, i % gridCols(), (i / gridCols()) * (GRIDH + 8), GRIDH));
                     }
                 }
                 return rows;
@@ -253,9 +256,10 @@ public class ClickGuiScreen extends Screen {
         // pages
         int nh = navH();
         Page[] pages = Page.values();
+        g.enableScissor(px + 4, py + 76, px + SIDEW - 2, py + H - 48);
         for (int i = 0; i < pages.length; i++) {
             Page p = pages[i];
-            int by = py + 78 + i * nh;
+            int by = py + 78 + i * nh - (int) navScroll;
             boolean sel = search.isEmpty() && p == page;
             boolean hov = in(mx, my, px + 8, by, SIDEW - 16, nh - 2);
             if (sel) rr(g, px + 8, by, SIDEW - 16, nh - 2, 6, CARD);
@@ -266,6 +270,8 @@ public class ClickGuiScreen extends Screen {
             txt(g, p.label, px + 38, ty, sel ? TEXT : 0xFFB0B0BC);
             if (nh >= 28) txt(g, fit(p.sub, SIDEW - 56), px + 38, by + 16, 0xFF5E5E6C);
         }
+
+        g.disableScissor();
 
         // bottom card
         rr(g, px + 10, py + H - 42, SIDEW - 20, 32, 6, CARD);
@@ -320,16 +326,18 @@ public class ClickGuiScreen extends Screen {
                 rr(g, x + 10, sy + 10, 32, 32, 8, m.enabled ? accent() : accentDim());
                 String ini = m.name.substring(0, 1).toUpperCase();
                 g.drawString(font, ini, x + 10 + (32 - font.width(ini)) / 2, sy + 22, m.enabled ? 0xFF1A1208 : accent(), false);
-                txt(g, fit(m.name, w - 96), x + 50, sy + 10, m.enabled ? TEXT : 0xFFC9BFAE);
-                String ver = "v1.0.0";
-                txt(g, ver, x + w - 8 - font.width(ver), sy + 10, DIM);
+                txt(g, fit(m.name, w >= 150 ? w - 96 : w - 60), x + 50, sy + 10, m.enabled ? TEXT : 0xFFC9BFAE);
+                if (w >= 150) {
+                    String ver = "v1.0.0";
+                    txt(g, ver, x + w - 8 - font.width(ver), sy + 10, DIM);
+                }
                 int tx = x + 50;
                 String[] tags = (m.hold || m.key >= 0) ? new String[] {m.category.label, "Key"} : new String[] {m.category.label};
                 for (String tg : tags) {
                     int tw = font.width(tg) + 10;
-                    if (tx + tw > x + w - 26) break;
-                    rr(g, tx, sy + 28, tw, 12, 6, accent());
-                    g.drawString(font, tg, tx + 5, sy + 30, 0xFF1A1208, false);
+                    if (tx + tw > x + w - 8) break;
+                    rr(g, tx, sy + 25, tw, 12, 6, accent());
+                    g.drawString(font, tg, tx + 5, sy + 27, 0xFF1A1208, false);
                     tx += tw + 4;
                 }
                 int gx = x + w - 20, gy = sy + r.h() - 20;
@@ -450,7 +458,7 @@ public class ClickGuiScreen extends Screen {
         int nh = navH();
         Page[] pages = Page.values();
         for (int i = 0; i < pages.length; i++) {
-            if (in(mx, my, px + 8, py + 78 + i * nh, SIDEW - 16, nh - 2)) {
+            if (my < py + H - 48 && in(mx, my, px + 8, py + 78 + i * nh - (int) navScroll, SIDEW - 16, nh - 2)) {
                 page = pages[i]; search = ""; scroll = 0; openModule = null;
                 if (page == Page.CONFIGS) refreshConfigs();
                 if (page == Page.MUSIC) MusicPlayer.refresh();
@@ -558,6 +566,11 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (mx < px + SIDEW) {
+            double max = Math.max(0, Page.values().length * navH() - (H - 78 - 52));
+            navScroll = Math.max(0, Math.min(navScroll - sy * 20, max));
+            return true;
+        }
         scroll -= sy * 20;
         clampScroll(rows());
         return true;

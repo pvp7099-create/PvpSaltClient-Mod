@@ -40,3 +40,8 @@ Config: `config/pvpsaltclient.json`
 - **Live**: Fake Chat (bind a key; local-only chat), Nick Hider (rewrites chat + system messages on your screen), Anti Vanish (now also checks /msg tab-complete), Server Address with text styles and a style gallery.
 - **Soundboard (U)**: Downloads tab (direct .mp3/.wav links) and "Get lyrics" (synced lyrics from lrclib.net). YouTube downloading is not supported.
 - Texture Manager: more categories (Pickaxe, Bow, Glowstone, Cobweb, Bottle).
+
+## Fixes in update 6
+- **Spear Swap** (renamed from "Auto Spear Swap" so it starts with fresh defaults): press **V** to swap between your spear and your item.
+- GUI: the page list scrolls and the module cards adapt to the window size (1, 2 or 3 columns), so names are visible at any GUI scale.
+- Sky Title keeps the song name on screen while a song has no lyrics file.

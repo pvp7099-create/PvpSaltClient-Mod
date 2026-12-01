@@ -14,6 +14,7 @@ public class SkyTitle extends Module {
     private final Setting.Num height = add(new Setting.Num("Height from top", 28, 0, 200, 1));
     private final Setting.Bool lyrics = add(new Setting.Bool("Show lyrics (.lrc file)", true));
     private final Setting.Bool title = add(new Setting.Bool("Show song title at start", true));
+    private final Setting.Bool keepTitle = add(new Setting.Bool("Keep title while no lyrics", true));
     private final Setting.Num titleSeconds = add(new Setting.Num("Title seconds", 6, 1, 30, 1));
 
     public SkyTitle() {
@@ -32,7 +33,9 @@ public class SkyTitle extends Module {
         } else if (title.value) {
             long ms = MusicPlayer.elapsedMs();
             long total = titleSeconds.i() * 1000L;
-            if (ms < total) {
+            if (keepTitle.value) {
+                text = MusicPlayer.title();
+            } else if (ms < total) {
                 text = MusicPlayer.title();
                 long left = total - ms;
                 if (left < 1000) alpha = (int) Math.max(8, 255 * left / 1000);

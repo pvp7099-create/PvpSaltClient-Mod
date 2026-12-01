@@ -17,7 +17,7 @@ import org.lwjgl.glfw.GLFW;
 public class AutoSpearSwap extends Module {
     private final Setting.Mode swapItem = add(new Setting.Mode("Swap with", 0,
         "Wind Charge", "Mace", "Sword", "Axe", "Trident", "Ender Pearl", "Golden Apple", "Totem"));
-    private final Setting.Mode trigger = add(new Setting.Mode("Trigger", 2, "Range", "Wind charge in air", "Key only", "Lunge swap (hold key)"));
+    private final Setting.Mode trigger = add(new Setting.Mode("Spear mode", 2, "Range", "Wind charge in air", "Key only"));
     private final Setting.Mode carrier = add(new Setting.Mode("Lunge: between jabs", 0, "Previous item", "Empty hand"));
     private final Setting.Num interval = add(new Setting.Num("Lunge: interval (ticks)", 5, 1, 40, 1));
     private final Setting.Num itemSlot = add(new Setting.Num("Swap item slot (0=auto)", 0, 0, 9, 1));
@@ -32,7 +32,7 @@ public class AutoSpearSwap extends Module {
     private int lastSlot = -1;
 
     public AutoSpearSwap() {
-        super("Auto Spear Swap", "Press V to swap spear <-> your item (or use another trigger).", Category.COMBAT);
+        super("Spear Swap", "Press V to swap between your spear and your item.", Category.COMBAT);
         key = GLFW.GLFW_KEY_V;
     }
 
