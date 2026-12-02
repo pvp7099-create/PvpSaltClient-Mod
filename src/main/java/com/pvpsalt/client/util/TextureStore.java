@@ -240,6 +240,8 @@ public final class TextureStore {
         apply();
     }
 
+    public static void reapply() { apply(); }
+
     private static void apply() {
         Minecraft mc = Minecraft.getInstance();
         try {
@@ -263,6 +265,7 @@ public final class TextureStore {
                     }
                 }
             }
+            if (SkinStore.writeInto(pack)) any = true;
             final boolean enable = any;
             mc.execute(() -> {
                 var repo = mc.getResourcePackRepository();

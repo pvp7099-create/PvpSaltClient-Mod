@@ -45,3 +45,7 @@ Config: `config/pvpsaltclient.json`
 - **Spear Swap** (renamed from "Auto Spear Swap" so it starts with fresh defaults): press **V** to swap between your spear and your item.
 - GUI: the page list scrolls and the module cards adapt to the window size (1, 2 or 3 columns), so names are visible at any GUI scale.
 - Sky Title keeps the song name on screen while a song has no lyrics file.
+
+## Skin Changer (Live)
+Turn on **Skin Changer** and open the skin picker. Put 64x64 skin `.png` files in `config/pvpsaltclient/skins/` (or paste a direct link to a skin PNG in the picker). Only you see the skin; other players still see your real one.
+This feature uses Minecraft's skin classes, which changed between versions - if the build reports an error in `SkinStore.java`, send it and it will be adjusted (or delete `SkinStore`, `SkinChanger`, `SkinScreen`, `AbstractClientPlayerMixin` and their lines in `ModuleManager`/`TextureStore`/`PvpSaltClient`).

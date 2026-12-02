@@ -68,6 +68,7 @@ public class ModuleManager {
         reg(new FakeFps());
         reg(new ServerAddress());
         reg(new FakeChat());
+        reg(new SkinChanger());
         // HUD
         reg(new FpsDisplay());
         reg(new PingDisplay());

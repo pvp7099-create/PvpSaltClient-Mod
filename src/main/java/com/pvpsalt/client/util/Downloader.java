@@ -94,4 +94,35 @@ public final class Downloader {
         t.setDaemon(true);
         t.start();
     }
+
+    /** Downloads a direct .png skin link into config/pvpsaltclient/skins. */
+    public static void downloadSkin(String url) {
+        final String u = url.trim();
+        if (!(u.startsWith("http://") || u.startsWith("https://"))) { status = "Paste a direct link to a skin .png"; return; }
+        status = "Downloading skin...";
+        Thread t = new Thread(() -> {
+            try {
+                URI uri = URI.create(u);
+                String path = uri.getPath() == null ? "" : uri.getPath();
+                String name = URLDecoder.decode(path.substring(path.lastIndexOf('/') + 1), StandardCharsets.UTF_8)
+                    .replaceAll("[^A-Za-z0-9 ._()-]", "_");
+                if (name.isBlank() || name.equals("_")) name = "skin-" + (System.currentTimeMillis() % 100000);
+                if (!name.toLowerCase().endsWith(".png")) name += ".png";
+                Files.createDirectories(SkinStore.dir());
+                Path dst = SkinStore.dir().resolve(name);
+                HttpRequest req = HttpRequest.newBuilder(uri).header("User-Agent", "PvpSaltClient").GET().build();
+                HttpResponse<Path> resp = client().send(req, HttpResponse.BodyHandlers.ofFile(dst));
+                if (resp.statusCode() / 100 != 2) {
+                    Files.deleteIfExists(dst);
+                    status = "Download failed (HTTP " + resp.statusCode() + ")";
+                    return;
+                }
+                status = "Skin saved: " + name;
+            } catch (Exception e) {
+                status = "Download failed: " + e.getMessage();
+            }
+        }, "PvpSalt-Skin");
+        t.setDaemon(true);
+        t.start();
+    }
 }
